@@ -56,6 +56,10 @@ video{object-fit:cover;background:var(--deep)}
 #scope{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at center,transparent 43vmin,#000 43.6vmin)}
 #scope::before,#scope::after{content:"";position:absolute;background:#000c}
 #scope::before{left:50%;top:calc(50% - 43vmin);height:86vmin;width:1.5px}#scope::after{top:50%;left:calc(50% - 43vmin);width:86vmin;height:1.5px}
+#code{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:12px 0}
+#code label{grid-column:1/-1;font-weight:900}#code input{font:900 24px/1 "Zen Kaku Gothic New",sans-serif;letter-spacing:.12em;height:56px;padding:0 16px;border:0;border-radius:14px;background:#fff;color:var(--deep);user-select:text;-webkit-user-select:text}
+#code input:focus-visible{outline:3px solid var(--lime);outline-offset:2px}.txt #code button{width:auto;margin:0}
+.txt #send{min-height:48px;font-size:16px;margin:0 0 14px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#0006;border-radius:14px;padding:4px}
 .txt .seg button{margin:0;min-height:52px;padding:6px;font-size:16px;background:none;color:#fff;border-radius:11px}
 .seg small{display:block;font-weight:500;font-size:13px}.txt .seg button[aria-pressed=true]{background:#fff;color:var(--deep)}
@@ -140,6 +144,8 @@ video{object-fit:cover;background:var(--deep)}
  <h2>対戦の準備</h2>
  <ul><li>人を見つけるAI<b id="sAi">読み込み中</b></li><li>通信<b id="sNet">接続中</b></li><li>あいて<b id="sOp">待っています</b></li></ul>
  <p id="lnote">もう1台のスマホでも同じページを開き、「カメラを起動」を押してください。</p>
+ <form id="code" hidden><label for="num">2人だけの番号（4〜8けた）</label><input id="num" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="off" required><button>つなぐ</button></form>
+ <button id="send" class="sub" hidden>もう1台にリンクを送る</button>
  <div id="pick">
   <div class="seg"><button id="m0">通常<small>2人ともM92F</small></button><button id="m1">ハンデ<small>武器を選べる</small></button></div>
   <div id="arms" hidden></div>
@@ -165,6 +171,9 @@ const WEAPONS=[
  {id:'m870',name:'M870 散弾銃',kind:'近いほど強い',mag:6,body:0,head:0,spread:true,rate:850,reload:2900,sound:[.6,1.5,1],bars:[85,17,22],after:[['pump',270],['pump',490]],cues:[['magIn',560],['magIn',940],['magIn',1320],['magIn',1700],['pump',2070],['pump',2310]]},
  {id:'m700',name:'M700 狙撃銃',kind:'スコープで狙撃',mag:5,body:80,head:150,rate:1250,scope:true,reload:2700,sound:[.7,1.9,1],bars:[100,10,18],after:[['click',350],['pump',480],['pump',820],['click',1010]],cues:[['magOut',420],['magIn',1190],['pump',1570],['slide',1860],['click',2050]]}];
 let weapon=0, W=WEAPONS[0];
+/* Outside Claude (GitHub Pages) the phones find each other by a shared number; see peer-room.js. */
+const WEB=!window.claude&&!/claude/.test(location.hostname);
+const HOW=WEB?'もう1台でも同じページを開き、同じ番号を入れてください。':'もう1台のスマホでも同じページを開き、「カメラを起動」を押してください。';
 const show=id=>{for(const s of ['title','lobby','end'])$(s).hidden=s!==id;$('hud').hidden=!!id;if(id==='lobby')$('ready').before($('pick'));if(id==='end')$('again').before($('pick'))};
 const warn=t=>{$('warn').textContent=t;$('warn').hidden=!t};
 const later=(f,ms)=>setTimeout(f,ms);
@@ -218,6 +227,7 @@ $('go').onclick=async()=>{
  try{await startCam();store.set('asked','');warn('');show('lobby');inLobby=true;loadAI();connect();wake();loop()}
  catch(e){const first=!store.get('asked');store.set('asked','1');
   warn(e?.name==='NotFoundError'?'カメラが見つかりません。カメラ付きのスマホで開いてください。':
+   WEB?(first?'カメラを使えませんでした。許可の画面が出たら「許可」を選び、もう一度押してください。LINEなどのアプリの中で開いているときは、SafariかChromeで開き直してください。':'カメラが許可されていません。SafariかChromeで開き、ブラウザの設定でこのサイトのカメラを許可してください。'):
    first?'カメラを使えませんでした。許可の画面が出たら「許可」を選び、もう一度押してください。Claudeアプリの中では使えないので、SafariかChromeで開いてください。':
    'カメラが許可されていません。Claudeアプリではなく、SafariかChromeでこのページを開き、ブラウザの設定でclaude.aiのカメラを許可してください。')}
  $('go').disabled=false;
@@ -291,12 +301,30 @@ const gap=()=>trips.length?trips.reduce((x,y)=>y.rtt<x.rtt?y:x).gap:rough;
 const lead=()=>{const me=room.peers().find(p=>p.sameTab);return !!me&&me.peer<oppPeer};
 const send=()=>{if(room&&net==='ok')room.presence({...my,b:beat,p:Date.now()}).catch(e=>console.warn(e))};
 async function connect(){
- if(net!=='idle')return;net='wait';lobby();
+ if(net!=='idle')return;
+ if(WEB){net='code';lobby();const c=location.hash.slice(1);if(/^[0-9]{4,8}$/.test(c)){$('num').value=c;joinWeb(c)}return}
+ net='wait';lobby();
  try{room=await window.claude?.use?.('room')}catch{}
  if(!room){net='none';lobby();return}
- const dead=()=>{net='none';opp=null;lobby()};
- net='ok';room.onPeers(readPeers,dead);send();setInterval(()=>{beat++;send();readPeers()},1000);setInterval(()=>{if(mode==='idle'&&opp)send()},250);lobby();
+ net='ok';room.onPeers(readPeers,()=>{net='none';opp=null;lobby()});talk();lobby();
 }
+let talking=false;
+function talk(){send();if(talking)return;talking=true;setInterval(()=>{beat++;send();readPeers()},1000);setInterval(()=>{if(mode==='idle'&&opp)send()},250)}
+let joining=0;
+async function joinWeb(code){
+ const n=++joining;room?.leave?.();room=null;opp=null;oppPeer=null;net='wait';lobby();
+ try{history.replaceState(null,'','#'+code)}catch{}
+ try{
+  const{joinRoom}=await import('./peer-room.js');if(n!==joining)return;
+  const r=await joinRoom(code,st=>{if(n!==joining)return;net={open:'ok',joining:'wait',full:'full',offline:'offline'}[st];if(st==='open'){$('lnote').textContent=HOW;later(send,0)}lobby()});
+  if(n!==joining){r.leave();return}
+  room=r;r.onPeers(()=>{if(n===joining)readPeers()});talk();
+ }catch(e){console.warn(e);if(n===joining){net='offline';lobby()}}
+}
+$('code').onsubmit=e=>{e.preventDefault();audio();const c=$('num').value.normalize('NFKC').replace(/\D/g,'');if(!/^[0-9]{4,8}$/.test(c)){$('lnote').textContent='番号は4〜8けたの数字で入れてください。';return}$('num').value=c;$('num').blur();joinWeb(c)};
+$('num').setAttribute('pattern','[0-9０-９]{4,8}');
+$('send').onclick=async()=>{const url=location.href;
+ try{if(navigator.share){await navigator.share({title:'へやバト',url});return}await navigator.clipboard.writeText(url);$('send').textContent='リンクをコピーしました';later(()=>$('send').textContent='もう1台にリンクを送る',2000)}catch(e){if(e?.name!=='AbortError')$('lnote').textContent='もう1台でこの番号を入れてください：'+$('num').value}};
 const int=(x,lo,hi)=>Number.isFinite(x)?Math.max(lo,Math.min(hi,Math.floor(x))):lo;
 function readPeers(){
  if(!room)return;
@@ -323,11 +351,15 @@ let mode='idle',solo=false,waiting=false,liveAt=0,hp=100,ammo=15,reloading=false
 const say=(a='',b='')=>{$('big').textContent=a;$('small').textContent=b};
 function lobby(){
  const many=others>1;
- $('sNet').textContent={idle:'接続中',wait:'接続中',ok:'OK',none:'使えません'}[net];
+ $('sNet').textContent={idle:'接続中',wait:'接続中',ok:'OK',none:'使えません',code:'番号を入れてください',full:'満員です',offline:'つながりません'}[net];
  $('sOp').textContent=many?'満員です':opp?(waiting?'準備待ち':opp.r>played&&opp.r?'準備OK！':'見つかりました'):'待っています';
  $('ready').disabled=!ai||!opp||many||waiting;$('ready').textContent=waiting?'相手の準備を待っています':'対戦スタート';
  $('again').disabled=!solo&&(!opp||waiting);$('again').textContent=waiting?'相手を待っています':'もう一度';
  $('solo').disabled=!ai;
+ $('code').hidden=!WEB||!!opp;$('send').hidden=!WEB||!!opp||net!=='ok';
+ if(ai&&opp&&!many)$('lnote').textContent='2台とも「対戦スタート」を押すと始まります。';
+ if(net==='full')$('lnote').textContent='この番号は、ほかの2台が使っています。別の番号にしてください。';
+ if(net==='offline')$('lnote').textContent='通信サーバーにつながりません。電波を確かめてください。自動でやり直しています。';
  if(net==='none')$('lnote').textContent='対戦するには、2台ともSafariかChromeでClaudeにログインして、このページを開いてください。';
  else if(many)$('lnote').textContent='このページで遊べるのは2台までです。ほかの端末やタブを閉じてください。';
 }
@@ -340,7 +372,7 @@ $('arms').innerHTML=WEAPONS.map((w,i)=>`<button data-i="${i}"><img src="guns/${w
 function showPick(){$('m0').ariaPressed=String(!my.hm);$('m1').ariaPressed=String(!!my.hm);$('arms').hidden=!my.hm;for(const b of $('arms').children)b.ariaPressed=String(+b.dataset.i===chosen)}
 $('arms').onclick=e=>{const b=e.target.closest('button');if(!b||waiting)return;chosen=+b.dataset.i;try{localStorage.setItem('heyabato-weapon',WEAPONS[chosen].id)}catch{}showPick()};
 for(const m of[0,1])$('m'+m).onclick=()=>{if(waiting||my.hm===m)return;my.hm=m;my.hc=Math.max(my.hc,opp?.hc??0)+1;send();showPick()};
-showPick();
+showPick();if(WEB)$('lnote').textContent=HOW;
 
 /* AT field: hold to be untouchable; no shooting meanwhile. Four seconds from full, eight to refill. */
 function raiseField(){if(mode!=='play'||ended||shield||broken||hp<=0||performance.now()<liveAt)return;shield=true;held=false;setScope(false);my.al=3;send();S.field();$('field').classList.add('on');$('at').classList.add('on')}
@@ -356,7 +388,7 @@ $('ready').onclick=press;
 $('again').onclick=()=>solo?begin(true):press();
 $('solo').onclick=()=>{audio();begin(true)};
 function toLobby(){run++;dropField();held=false;setScope(false);clearTimeout(endT);mode='idle';waiting=false;solo=false;my.r=0;my.sr=0;send();show('lobby');
- $('lnote').textContent='もう1台のスマホでも同じページを開き、「カメラを起動」を押してください。';lobby()}
+ $('lnote').textContent=HOW;lobby()}
 $('bye').onclick=$('quit').onclick=toLobby;
 function begin(s,startAt=Date.now()+1000){
  const id=++run;solo=s;mode='play';waiting=false;ended=false;hp=100;weapon=my.hm?chosen:0;W=WEAPONS[weapon];my.w=weapon;ammo=W.mag;lastN=0;held=shield=broken=false;energy=1;setScope(false);$('zoom').hidden=!W.scope;$('field').classList.remove('on');reloading=false;kills=0;dummy=100;$('gun').classList.remove('reload');gun3?.ready(W.id);gun3?.reset();moving(300);
