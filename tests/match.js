@@ -1,0 +1,20 @@
+const {chromium}=require('playwright');const http=require('http'),fs=require('fs');
+const ty={html:'text/html',js:'text/javascript',wasm:'application/wasm',png:'image/png'};
+http.createServer((q,r)=>{const f=__dirname+'/../heyabato'+(q.url=='/'?'/index.html':q.url);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':ty[f.split('.').pop()]||'application/octet-stream'});r.end(fs.readFileSync(f))}).listen(8141);
+const mock=()=>{const id=Math.random().toString(36).slice(2),bc=new BroadcastChannel('r'),P=new Map(),cb=[];let me={};
+const peers=()=>[...P.values()];const put=(p,d)=>{P.set(p,{peer:p,sameTab:p===id,isMe:true,kind:'viewer',presence:d,updatedAt:Date.now()});cb.forEach(f=>f({peers:peers()}))};
+bc.onmessage=e=>put(e.data.p,e.data.d);
+window.claude={use:async n=>n==='room'?{peers,onPeers:f=>{cb.push(f)},presence:async d=>{me={...me,...d};put(id,me);bc.postMessage({p:id,d:me})}}:null}};
+(async()=>{const b=await chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-video-capture='+__dirname+'/out/person.y4m','--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
+const c=await b.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true});await c.addInitScript(mock);
+const A=await c.newPage(),B=await c.newPage();
+for(const[n,p]of[['A',A],['B',B]]){p.on('pageerror',e=>console.log(n,'ERR',e.message));p.on('console',m=>m.type()=='error'&&!/INFO|W0000|I0000/.test(m.text())&&console.log(n,m.text().slice(0,200)));await p.goto('http://localhost:8141/')}
+const S=n=>__dirname+'/out/'+n+'.png',st=async p=>p.evaluate(()=>['title','lobby','end'].find(i=>!document.getElementById(i).hidden)+' | '+['score','big','small','rounds','eh','es','sAi','sNet','sOp','lnote'].map(i=>document.getElementById(i).textContent).join(' | ')+' my '+myHp.style.width+' op '+opHp.style.width);
+await A.click('#go');await B.click('#go');for(const p of[A,B])await p.waitForFunction(()=>!ready.disabled,null,{timeout:40000});
+const hold=async(p,sel)=>{const q=await p.locator(sel).boundingBox();await p.mouse.move(q.x+q.width/2,q.y+q.height/2);await p.mouse.down()};const tap=p=>p.mouse.click(200,300);const L=async(n,p)=>console.log(n,(await st(p)).slice(0,60),(await st(p)).slice(-20));await A.click('#m1');await B.waitForTimeout(400);console.log('B sees mode',await B.evaluate(()=>m1.ariaPressed+arms.hidden));await A.click('#arms button:nth-child(2)');await A.screenshot({path:S('v_lobby')});
+await A.click('#ready');await B.click('#ready');await A.waitForTimeout(5600);console.log('B label',await B.textContent('#opName'));
+await hold(B,'#at');await B.waitForTimeout(500);await B.screenshot({path:S('v_field')});for(let k=0;k<3;k++){await tap(A);await A.waitForTimeout(560)}await A.screenshot({path:S('v_enemy')});await L('A vs shield',A);await L('B shield',B);
+const s0=await B.textContent('#rounds');await B.evaluate(()=>stage.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})));console.log('B fired while shielded?',s0!==await B.textContent('#rounds'));
+await B.mouse.up();await A.waitForTimeout(400);await L('B released',B);await tap(A);await A.waitForTimeout(500);await L('B after hit',B);
+await hold(B,'#at');await B.waitForTimeout(4600);console.log('field after 4.6 s (should be empty): button',await B.evaluate(()=>at.className),'field',await B.evaluate(()=>field.className.baseVal));await B.mouse.up();
+for(let k=0;k<30&&!(await st(A)).startsWith('end');k++){await tap(A);await A.waitForTimeout(540)}await A.waitForTimeout(1300);await L('A end',A);await L('B end',B);await A.screenshot({path:S('v_end')});await b.close();process.exit()})().catch(e=>{console.log(e);process.exit(1)});

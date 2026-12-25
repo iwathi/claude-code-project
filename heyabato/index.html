@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>へやバト</title>
+<meta name="claude:search" content="スマホ2台で遊ぶARシューティングゲーム。カメラ映像の中央に立体の銃が表示され、画面タップで撃つ。照準の先に相手の体が映っていれば命中し、長押しのATフィールドで防御。ハンデモードではM92F、リボルバー、MP5、散弾銃、スナイパーライフルから武器を選べる。先に3回倒したほうが勝ち。青いレーザータグ風の画面。AR laser tag, light wars style camera shooter for two phones.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;900&display=swap">
+<style>
+:root{color-scheme:dark;--blue:#1238ff;--deep:#06104f;--hot:#ff3d5a;--lime:#d8ff3e;
+ --t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--deep);color:#fff;font:500 16px/1.6 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+h1,h2,.num{font-family:"Dela Gothic One","Hiragino Sans",sans-serif;font-weight:400;margin:0;line-height:1.05}
+button{font:900 18px/1.2 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;min-height:56px;padding:12px 24px;border:0;border-radius:14px;color:var(--deep);background:var(--lime);cursor:pointer}
+button.sub{background:#fff2;color:#fff}
+button:disabled{opacity:.45}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+video,#fx,#stage{position:fixed;inset:0;width:100%;height:100%}
+video{object-fit:cover;background:var(--deep)}
+#stage{touch-action:none}
+#stage.shake{animation:shake .28s}
+@keyframes shake{20%{transform:translate(-10px,6px)}50%{transform:translate(9px,-7px)}80%{transform:translate(-5px,3px)}}
+#fx{pointer-events:none}
+#gun3d{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#gun{position:absolute;left:50%;top:60%;height:45%;transform:translateX(-50%);pointer-events:none}
+#gun.kick{transform:translate(-50%,16px) scale(1.06)}
+#gun.reload{transform:translate(-50%,70%) rotate(14deg)}
+#aim{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;pointer-events:none;color:#fff}
+#aim.on{color:var(--hot);transform:scale(.8)}
+#aim .x{opacity:0}#aim.hit .x{opacity:1}
+#hurt{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 35%,var(--hot));transition:opacity .5s}
+#hurt.on{opacity:.9;transition:none}
+#hud{position:absolute;inset:0;pointer-events:none;padding:calc(12px + var(--t)) calc(16px + var(--r)) calc(16px + var(--b)) calc(16px + var(--l));text-shadow:0 1px 4px #000a}
+#top{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+.bar{height:20px;border-radius:6px;background:#0009;overflow:hidden;margin-top:2px}
+.bar i{display:block;height:100%;width:100%;background:var(--lime);transition:width .15s}
+#them .bar i{background:var(--hot);margin-left:auto}#them{text-align:right}
+#score{font-size:32px}
+#msg{position:absolute;left:16px;right:16px;top:22%;text-align:center}
+#msg .num{font-size:clamp(36px,11vw,76px);text-shadow:0 3px 0 var(--deep),0 0 24px #000a}
+#msg p{margin:8px 0 0;font-weight:900}
+#ammo{position:absolute;right:calc(16px + var(--r));bottom:calc(20px + var(--b));pointer-events:auto;background:#000a;color:#fff;min-width:88px;text-align:center;touch-action:none}
+#ammo .num{font-size:30px;display:block}#ammo small{font-size:13px}
+#quit{position:absolute;left:calc(16px + var(--l));bottom:calc(20px + var(--b));pointer-events:auto;background:#000a;color:#fff;font-size:15px;min-height:48px;padding:8px 16px}
+#field{position:absolute;left:50%;top:50%;width:130vmin;height:130vmin;margin:-65vmin;pointer-events:none;opacity:0;transform:scale(.3);transition:opacity .1s,transform .16s cubic-bezier(.2,1.6,.4,1)}
+#field.on{opacity:1;transform:none}#field.hit{filter:brightness(1.8)}
+#at{position:absolute;left:calc(14px + var(--l));bottom:calc(84px + var(--b));width:96px;height:96px;padding:0;pointer-events:auto;touch-action:none;color:#fff;font-size:13px;line-height:1.15;text-shadow:0 1px 3px #000;
+ clip-path:polygon(29% 0,71% 0,100% 29%,100% 71%,71% 100%,29% 100%,0 71%,0 29%);background:linear-gradient(to top,#ff8a1f calc(var(--e,1)*100%),#000b 0)}
+#at.broken{background:linear-gradient(to top,#8a8f9c calc(var(--e,1)*100%),#000b 0)}#at.on{filter:brightness(1.3)}
+#zoom{position:absolute;right:calc(16px + var(--r));bottom:calc(112px + var(--b));min-width:88px;pointer-events:auto;touch-action:none;background:#000a;color:#fff;font-size:15px}
+#hud button:not(#at){box-shadow:inset 0 0 0 1px #fff5}
+#scope{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at center,transparent 43vmin,#000 43.6vmin)}
+#scope::before,#scope::after{content:"";position:absolute;background:#000c}
+#scope::before{left:50%;top:calc(50% - 43vmin);height:86vmin;width:1.5px}#scope::after{top:50%;left:calc(50% - 43vmin);width:86vmin;height:1.5px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#0006;border-radius:14px;padding:4px}
+.txt .seg button{margin:0;min-height:52px;padding:6px;font-size:16px;background:none;color:#fff;border-radius:11px}
+.seg small{display:block;font-weight:500;font-size:13px}.txt .seg button[aria-pressed=true]{background:#fff;color:var(--deep)}
+#arms{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:12px -20px 0;padding:3px 20px 6px;scroll-padding:20px;scrollbar-width:none}
+.txt #arms button{flex:none;width:164px;margin:0;padding:10px 12px;scroll-snap-align:start;background:#fff;color:var(--deep);font-size:16px;text-align:left;opacity:.62}
+.txt #arms button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 3px var(--lime)}
+#arms img{display:block;width:100%;height:58px;object-fit:contain}#arms em{display:block;font:500 13px/1.4 "Zen Kaku Gothic New",sans-serif}
+#arms span{display:grid;grid-template-columns:3em 1fr;align-items:center;font:500 13px/1.5 "Zen Kaku Gothic New",sans-serif}#arms i{height:6px;border-radius:3px;background:var(--blue)}
+.panel{position:fixed;inset:0;overflow:auto;background:var(--blue);display:grid;grid-template-rows:minmax(200px,1fr) auto;touch-action:manipulation}
+.art{position:relative;overflow:hidden;min-height:0}
+.art svg{position:absolute;inset:0;width:100%;height:100%}
+.txt{min-width:0;padding:22px calc(20px + var(--r)) calc(22px + var(--b)) calc(20px + var(--l));max-width:560px;width:100%;margin:auto}
+.txt h1{font-size:52px}
+.txt p{margin:10px 0}
+.txt button{width:100%;margin-top:10px}
+#warn{background:var(--deep);border-radius:12px;padding:12px 14px}
+#share{position:absolute;right:calc(12px + var(--r));top:calc(12px + var(--t))}
+.note{font-size:14px}
+#lobby,#end{background:#06104fd9;grid-template-rows:1fr}
+#lobby h2{font-size:32px}#end h2{font-size:clamp(48px,15vw,88px)}
+#lobby ul{list-style:none;padding:0;margin:16px 0}
+#lobby li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #fff4}
+#lobby li b{font-weight:900;color:var(--lime);text-align:right}
+@media(orientation:landscape) and (max-height:560px){
+ #title{grid-template:1fr/1fr 1fr}.txt h1{font-size:40px}#msg{top:18%}}
+@media(prefers-reduced-motion:reduce){#stage.shake{animation:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+   <linearGradient id="gs" x1="0" x2="1"><stop stop-color="#8fa4c9"/><stop offset=".5" stop-color="#eef4ff"/><stop offset="1" stop-color="#5d6f9b"/></linearGradient>
+   <linearGradient id="gd" x1="0" x2="1"><stop stop-color="#30395c"/><stop offset=".45" stop-color="#58658f"/><stop offset="1" stop-color="#181e38"/></linearGradient>
+   <linearGradient id="gl" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#effcff"/><stop offset="1" stop-color="#8fb4ff"/></linearGradient>
+  </defs>
+</svg>
+<video id="cam" playsinline muted autoplay></video>
+<div id="stage">
+ <canvas id="fx"></canvas>
+ <svg id="aim" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="32" cy="32" r="17"/><path d="M32 4v13M32 47v13M4 32h13M47 32h13"/><circle cx="32" cy="32" r="1.5"/><path class="x" stroke="#d8ff3e" stroke-width="5" d="M12 12l10 10M52 12L42 22M12 52l10-10M52 52L42 42"/></svg>
+ <canvas id="gun3d"></canvas>
+ <img id="gun" src="gun.png" alt="">
+ <div id="scope" hidden></div>
+ <svg id="field" viewBox="-100 -100 200 200" fill="#ff8a1f" fill-opacity=".09" stroke="#ffb03a" aria-hidden="true"></svg>
+ <div id="hurt"></div>
+ <div id="hud" hidden>
+  <div id="top"><div id="me"><b>じぶん</b><div class="bar"><i id="myHp"></i></div></div><div id="score" class="num">0 - 0</div><div id="them"><b id="opName">あいて</b><div class="bar"><i id="opHp"></i></div></div></div>
+  <div id="msg"><div class="num" id="big"></div><p id="small"></p></div>
+  <button id="quit">やめる</button>
+  <button id="at" aria-label="ATフィールド。長押しで防御">AT<br>フィールド</button>
+  <button id="zoom" hidden>スコープ</button>
+  <button id="ammo"><span class="num" id="rounds">15</span><small>リロード</small></button>
+ </div>
+</div>
+
+<section class="panel" id="title">
+ <div class="art">
+ <svg viewBox="0 0 600 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <path fill="#1238ff" d="M0 0h600v560H0z"/><path fill="#0a24c4" d="M0 0l190 60v310L0 560z"/><path fill="#0b1f9e" d="M600 0L410 60v310l190 190z"/>
+  <path fill="#3b5cff" d="M0 0h600L410 60H190z"/><path fill="#08157a" d="M0 560l190-190h220l190 190z"/>
+  <path fill="#2b4bff" d="M190 60h220v310H190z"/><path fill="url(#gl)" d="M238 96h124v274H238z"/><path fill="#5b7dff" d="M362 96l34-14v304l-34-16z"/>
+  <path fill="#cfe0ff" d="M238 370h124l70 190H168z" opacity=".45"/>
+  <path fill="#0b1f9e" d="M40 84l90 24v226l-90 60z"/><circle cx="116" cy="228" r="6" fill="#d8ff3e"/>
+  <g fill="#06104f"><path d="M268 372l8-92h48l8 92h-24l-8-58-8 58z"/><path d="M264 196c0-14 16-20 36-20s36 6 36 20l-8 92h-56z"/><circle cx="300" cy="152" r="23"/><path d="M264 196l-10 34 32-44zM336 196l10 34-32-44z"/></g>
+  <path d="M276 146c0-32 48-32 48 0l8 4h-56z" fill="#ff3d5a"/><path d="M256 222l34-60M344 222l-34-60" stroke="#06104f" stroke-width="14" stroke-linecap="round"/>
+  <rect x="278" y="154" width="44" height="22" rx="5" fill="#fff"/><circle cx="312" cy="161" r="4" fill="#06104f"/><circle cx="312" cy="170" r="3" fill="#06104f"/>
+  <path d="M297 360L300 178l3 182z" fill="#d8ff3e"/><path d="M300 150l7 18 19-6-12 15 14 13-19-1-4 19-9-17-18 8 9-17-15-12 19 1z" fill="#d8ff3e"/>
+  <image x="180" y="322" width="240" height="719" href="gun.png"/>
+ </svg>
+ <claude-share id="share"></claude-share>
+ </div>
+ <div class="txt">
+  <h1>へやバト</h1>
+  <p>カメラに映った相手を中央に合わせて、タップで撃つ。ATフィールドを長押しすると身を守れる。先に3回倒したほうが勝ち。</p>
+  <div id="warn" role="status" hidden></div>
+  <button id="go">カメラを起動</button>
+  <p class="note">まわりに気をつけて、階段や道路のそばでは遊ばないでください。カメラ映像は相手に送られません。</p>
+ </div>
+</section>
+
+<section class="panel" id="lobby" hidden><div class="txt">
+ <h2>対戦の準備</h2>
+ <ul><li>人を見つけるAI<b id="sAi">読み込み中</b></li><li>通信<b id="sNet">接続中</b></li><li>あいて<b id="sOp">待っています</b></li></ul>
+ <p id="lnote">もう1台のスマホでも同じページを開き、「カメラを起動」を押してください。</p>
+ <div id="pick">
+  <div class="seg"><button id="m0">通常<small>2人ともM92F</small></button><button id="m1">ハンデ<small>武器を選べる</small></button></div>
+  <div id="arms" hidden></div>
+ </div>
+ <button id="ready" disabled>対戦スタート</button>
+ <button id="solo" class="sub" disabled>ひとりで試し撃ち</button>
+</div></section>
+
+<section class="panel" id="end" hidden><div class="txt">
+ <h2 id="eh"></h2><p id="es"></p>
+ <button id="again">もう一度</button><button id="bye" class="sub">準備画面へ</button>
+</div></section>
+
+<script type="module">
+const $=i=>document.getElementById(i), cam=$('cam'), fx=$('fx'), g=fx.getContext('2d');
+const WIN=3;
+/* rate = ms between shots; reload matches the move in gun.js; sound = [pitch, length, volume]; bars = [power, speed, rounds] for the cards.
+   after / cues = [sound, ms, only when empty] played after a shot / during a reload. */
+const WEAPONS=[
+ {id:'m92f',name:'M92F',kind:'バランス型',mag:15,body:20,head:35,rate:170,reload:1900,sound:[1,1,.9],bars:[30,60,50],cues:[['magOut',290],['magIn',1000],['slide',1330,1]]},
+ {id:'python',name:'パイソン',kind:'一発が重い',mag:6,body:45,head:80,rate:520,reload:2600,sound:[.78,1.3,1],bars:[62,28,22],cues:[['click',300],['shells',640],['magIn',1600],['click',2230]]},
+ {id:'mp5',name:'MP5',kind:'長押しで連射',mag:30,body:8,head:13,rate:90,auto:true,reload:2300,sound:[1.2,.6,.6],bars:[14,100,100],cues:[['click',260,1],['magOut',480],['magIn',1170],['slide',1720,1]]},
+ {id:'m870',name:'M870 散弾銃',kind:'近いほど強い',mag:6,body:0,head:0,spread:true,rate:850,reload:2900,sound:[.6,1.5,1],bars:[85,17,22],after:[['pump',270],['pump',490]],cues:[['magIn',560],['magIn',940],['magIn',1320],['magIn',1700],['pump',2070],['pump',2310]]},
+ {id:'m700',name:'M700 狙撃銃',kind:'スコープで狙撃',mag:5,body:80,head:150,rate:1250,scope:true,reload:2700,sound:[.7,1.9,1],bars:[100,10,18],after:[['click',350],['pump',480],['pump',820],['click',1010]],cues:[['magOut',420],['magIn',1190],['pump',1570],['slide',1860],['click',2050]]}];
+let weapon=0, W=WEAPONS[0];
+const show=id=>{for(const s of ['title','lobby','end'])$(s).hidden=s!==id;$('hud').hidden=!!id;if(id==='lobby')$('ready').before($('pick'));if(id==='end')$('again').before($('pick'))};
+const warn=t=>{$('warn').textContent=t;$('warn').hidden=!t};
+const later=(f,ms)=>setTimeout(f,ms);
+
+/* ---------- sound ---------- */
+let ac;
+/* "playback" keeps the sound on when an iPhone is in silent mode. */
+const audio=()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+ try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{});bang||=WEAPONS.map(w=>makeBang(w.sound[1]))}catch(e){console.warn(e)}};
+/* Gunshot samples: sharp crack, body of noise, low thump, short room echo. */
+let bang;
+function gunshot(rate,long=1){
+ const n=rate*.7*Math.max(1,long)|0,d=new Float32Array(n);let lp=0,lo=0,ph=0,peak=0;
+ for(let i=0;i<n;i++){const t=i/rate/long,w=Math.random()*2-1;
+  lp+=(w-lp)*(.08+.6*Math.exp(-t*28));lo+=(w-lo)*.06;ph+=2*Math.PI*(48+130*Math.exp(-t*32))/rate;
+  d[i]=Math.tanh(1.2*w*Math.exp(-t*190)+2.6*lp*Math.exp(-t*20)+1.5*Math.sin(ph)*Math.exp(-t*15)+1.3*lo*Math.exp(-t*6))}
+ for(const[at,v]of[[.045,.3],[.083,.2],[.13,.12]])for(let k=at*rate|0,i=n-1;i>=k;i--)d[i]+=d[i-k]*v;
+ for(let i=0;i<n;i++){d[i]*=Math.min(1,(n-i)/(rate*.1));peak=Math.max(peak,Math.abs(d[i]))}
+ for(let i=0;i<n;i++)d[i]*=.95/peak;
+ return d}
+function makeBang(long){const d=gunshot(ac.sampleRate,long),b=ac.createBuffer(1,d.length,ac.sampleRate);b.getChannelData(0).set(d);return b}
+/* Metal click: a very short burst of noise through a narrow filter. */
+function clack(f,v,at=0){if(!ac)return;const n=ac.sampleRate*.06|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);
+ for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/n*9);
+ const s=ac.createBufferSource(),q=ac.createBiquadFilter(),a=ac.createGain();s.buffer=b;q.type='bandpass';q.frequency.value=f;q.Q.value=2.5;a.gain.value=v*1.6;s.connect(q).connect(a).connect(ac.destination);s.start(ac.currentTime+at)}
+function playBang(i,vol,far){const w=WEAPONS[i];vol*=w.sound[2];if(!ac||!bang)return;const s=ac.createBufferSource(),a=ac.createGain();s.buffer=bang[i];s.playbackRate.value=w.sound[0]*(far?.85:1)+Math.random()*.08-.04;a.gain.value=vol;
+ if(far){const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=1100;s.connect(f).connect(a)}else s.connect(a);
+ a.connect(ac.destination);s.start()}
+for(const e of ['touchend','click'])addEventListener(e,()=>ac&&audio(),{capture:true,passive:true});
+function tone(f0,f1,d,type='sawtooth',v=.2,at=0){if(!ac)return;const t=ac.currentTime+at,o=ac.createOscillator(),a=ac.createGain();
+ o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(a).connect(ac.destination);o.start(t);o.stop(t+d)}
+const S={shot(){playBang(weapon,1)},enemy(i){playBang(i,.42,true)},hit(){tone(900,1500,.07,'square',.14)},head(){tone(1100,2200,.08,'square',.16);tone(1600,2600,.1,'square',.14,.08)},
+ hurt(){tone(200,50,.3,'sawtooth',.35)},empty(){tone(180,150,.05,'square',.12)},click(){clack(2800,.7)},pump(){clack(1100,1);clack(700,.8,.05)},shells(){[0,.07,.13,.22,.3].forEach(t=>clack(4200+Math.random()*900,.3,t))},
+ field(){tone(220,880,.22,'sine',.3);tone(330,1320,.25,'triangle',.12)},block(){tone(2600,1900,.16,'sine',.28);tone(3900,3000,.12,'triangle',.12)},fieldOut(){tone(700,120,.3,'triangle',.22)},
+ magOut(){clack(2400,.5);clack(1300,.4,.06)},magIn(){clack(900,.9);clack(2600,.6,.03)},slide(){clack(1700,.9);clack(3200,.8,.045)},
+ beep(){tone(660,650,.14,'square',.14)},start(){tone(1320,1300,.4,'square',.16)},win(){[523,659,784,1047].forEach((f,i)=>tone(f,f*.99,.25,'square',.14,i*.14))},lose(){[400,340,280,180].forEach((f,i)=>tone(f,f*.95,.3,'triangle',.25,i*.18))}};
+const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
+
+/* ---------- camera ---------- */
+const store={get(k){try{return sessionStorage.getItem(k)}catch{}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}}};
+if(store.get('asked'))warn('カメラを許可したら、もう一度「カメラを起動」を押してください。');
+let stream;
+async function startCam(){
+ if(stream?.getVideoTracks()[0]?.readyState==='live')return;
+ if(!navigator.mediaDevices?.getUserMedia)throw{name:'NotAllowedError'};
+ stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+ cam.srcObject=stream;await cam.play();
+}
+$('go').onclick=async()=>{
+ audio();$('go').disabled=true;
+ try{await startCam();store.set('asked','');warn('');show('lobby');inLobby=true;loadAI();connect();wake();loop()}
+ catch(e){const first=!store.get('asked');store.set('asked','1');
+  warn(e?.name==='NotFoundError'?'カメラが見つかりません。カメラ付きのスマホで開いてください。':
+   first?'カメラを使えませんでした。許可の画面が出たら「許可」を選び、もう一度押してください。Claudeアプリの中では使えないので、SafariかChromeで開いてください。':
+   'カメラが許可されていません。Claudeアプリではなく、SafariかChromeでこのページを開き、ブラウザの設定でclaude.aiのカメラを許可してください。')}
+ $('go').disabled=false;
+};
+let lock;const wake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch{}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream){wake();cam.play().catch(()=>{});startCam().catch(()=>{})}});
+
+/* ---------- person detection ---------- */
+const SCOPE=2.5;let scoped=false;
+let ai,aiBusy,people=[],seenAt=0,zoom=1;
+const eye=document.createElement('canvas');eye.width=eye.height=384;const eg=eye.getContext('2d',{willReadFrequently:false});
+async function loadAI(){
+ if(ai||aiBusy)return;aiBusy=true;
+ const total=15400000;let got=0;
+ const pull=async(u,keep)=>{const r=await fetch(u);if(!r.ok)throw Error(u);const rd=r.body.getReader(),c=[];
+  for(;;){const{done,value}=await rd.read();if(done)break;got+=value.length;if(keep)c.push(value);$('sAi').textContent='読み込み中 '+Math.min(99,got/total*100|0)+'%'}
+  return keep?new Uint8Array(await new Blob(c).arrayBuffer()):null};
+ try{
+  const[V,model]=await Promise.all([import('./vision_bundle.js'),pull('pose.tflite',1),pull('vision_wasm_internal.wasm')]);
+  $('sAi').textContent='準備中';
+  const at=p=>new URL(p,document.baseURI).href;
+  const make=delegate=>V.PoseLandmarker.createFromOptions({wasmLoaderPath:at('vision_wasm_internal.js'),wasmBinaryPath:at('vision_wasm_internal.wasm')},
+   {baseOptions:{modelAssetBuffer:model.slice(),delegate},runningMode:'IMAGE',numPoses:2,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5});
+  try{ai=await make('GPU')}catch(e){console.warn(e);ai=await make('CPU')}
+  look();$('sAi').textContent='OK';
+ }catch(e){console.error(e);$('sAi').textContent='失敗';$('lnote').textContent='AIを読み込めませんでした。電波のよい所でページを再読み込みしてください。'}
+ aiBusy=false;lobby();
+}
+/* Looks at a centred square of the picture; zooms in when nobody is found, for far targets. */
+function look(){
+ if(!ai||cam.readyState<2)return;
+ const w=cam.videoWidth,h=cam.videoHeight,f=zoom/(scoped?SCOPE:1),s=Math.min(w,h)*f;
+ eg.drawImage(cam,(w-s)/2,(h-s)/2,s,s,0,0,384,384);
+ try{people=ai.detect(eye).landmarks.filter(l=>(l[11].visibility??1)>.5&&(l[12].visibility??1)>.5).map(l=>({l,f}))}catch(e){console.warn(e);people=[]}
+ seenAt=performance.now();
+ if(!people.length)zoom=zoom===1?.5:1;
+}
+const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y), mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+function seg(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,q=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/q));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
+const bodySize=l=>Math.max(D(l[11],l[12]),D(mid(l[11],l[12]),mid(l[23],l[24]))*.6);
+function aimPart(l,pad){
+ const p={x:.5,y:.5},sh=mid(l[11],l[12]),hp=mid(l[23],l[24]),s=bodySize(l);
+ const face={x:(l[0].x+l[7].x+l[8].x)/3,y:(l[0].y+l[7].y+l[8].y)/3};
+ if(D(p,face)<s*.4+pad)return'head';
+ const poly=[l[11],l[12],l[24],l[23]];let inside=false;
+ for(let i=0,j=3;i<4;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside}
+ if(inside||seg(p,sh,hp)<s*.5+pad)return'body';
+ for(const[a,b]of[[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28]])
+  if((l[b].visibility??1)>.3&&seg(p,l[a],l[b])<s*.18+pad)return'body';
+ return null;
+}
+/* What the sight is on: { part, near }, where near is the body's size in the whole picture (about .45 at 1 m, .15 at 3 m). */
+const target=()=>{let r=null;for(const q of people){const part=aimPart(q.l,W.spread?.05:.01);if(part&&(!r||part==='head'))r={part,near:bodySize(q.l)*q.f}}return r};
+const damage=t=>W.spread?Math.round(Math.max(8,Math.min(95,300*t.near))*(t.part==='head'?1.2:1)):W[t.part];
+
+/* ---------- network: everyone sends only their own absolute state ---------- */
+let room,net='idle',opp=null,oppPeer=null,others=0,shotsSeen=0,blocksSeen=0,beat=0,inLobby=false;
+const T=Date.now();
+const my={v:2,t:T,r:0,d:0,al:1,s:0,k:0,n:0,h:100,w:0,g:0,hm:0,hc:0,e:0,a:0,sr:0,st:0};
+/* r match, d times beaten, al 0 down / 1 open / 2 just back / 3 AT field, s shots, k+n damage dealt to the other's life k, h own health, w weapon, g shots the other's field stopped, hm+hc handicap mode and its change count */
+/* Shared start. Every message carries p = my clock when sent, plus e = the last p heard from the other phone and a = my clock when it came.
+   From those four times each phone works out how far apart the two clocks are; the quickest round trip gives the best estimate.
+   One phone (the lower peer label) then names the start time st for match sr, and the other converts it to its own clock. */
+let trips=[],lastP=0,rough=0;
+function clock(q){
+ const p=+q.p,now=Date.now();if(!Number.isFinite(p)||p===lastP)return;lastP=p;my.e=p;my.a=now;rough=p-now;
+ const e=+q.e,a=+q.a;if(!e||!Number.isFinite(e)||!Number.isFinite(a))return;
+ const rtt=(now-e)-(p-a);if(rtt<0||rtt>4000)return;
+ trips.push({rtt,gap:((a-e)+(p-now))/2});if(trips.length>24)trips.shift()}
+const gap=()=>trips.length?trips.reduce((x,y)=>y.rtt<x.rtt?y:x).gap:rough;
+const lead=()=>{const me=room.peers().find(p=>p.sameTab);return !!me&&me.peer<oppPeer};
+const send=()=>{if(room&&net==='ok')room.presence({...my,b:beat,p:Date.now()}).catch(e=>console.warn(e))};
+async function connect(){
+ if(net!=='idle')return;net='wait';lobby();
+ try{room=await window.claude?.use?.('room')}catch{}
+ if(!room){net='none';lobby();return}
+ const dead=()=>{net='none';opp=null;lobby()};
+ net='ok';room.onPeers(readPeers,dead);send();setInterval(()=>{beat++;send();readPeers()},1000);setInterval(()=>{if(mode==='idle'&&opp)send()},250);lobby();
+}
+const int=(x,lo,hi)=>Number.isFinite(x)?Math.max(lo,Math.min(hi,Math.floor(x))):lo;
+function readPeers(){
+ if(!room)return;
+ const now=Date.now(),live=room.peers().filter(p=>!p.sameTab&&p.kind==='viewer'&&p.presence.v===2&&now-p.updatedAt<(mode==='play'?8000:4500));
+ others=live.length;
+ const p=live.find(p=>p.peer===oppPeer)||live.sort((a,b)=>b.updatedAt-a.updatedAt)[0];
+ if(p&&p.peer!==oppPeer){oppPeer=p.peer;trips=[];lastP=0;my.e=0;shotsSeen=int(p.presence.s,0,1e9);blocksSeen=int(p.presence.g,0,1e9);if(mode==='play'&&!solo){lost();return}}
+ if(!p)oppPeer=null;
+ const q=p?.presence;if(q)clock(q);
+ opp=q?{r:int(q.r,0,1e9),d:int(q.d,0,WIN),al:int(q.al,0,3),s:int(q.s,0,1e9),k:int(q.k,0,WIN),n:int(q.n,0,1e6),h:int(q.h,0,100),w:int(q.w,0,WEAPONS.length-1),g:int(q.g,0,1e9),hm:int(q.hm,0,1),hc:int(q.hc,0,1e6),sr:int(q.sr,0,1e9),st:Number.isFinite(q.st)?q.st:0}:null;
+ if(mode==='play'&&!solo){if(!opp){lost();return}heard()}
+ if(mode==='idle'&&opp&&(opp.hc>my.hc||opp.hc===my.hc&&opp.hm>my.hm)){my.hc=opp.hc;my.hm=opp.hm;if(waiting){waiting=false;my.r=0}send();showPick()}
+ if(mode==='idle'){if(opp&&my.r&&opp.r>my.r&&waiting){my.r=opp.r;send()}
+  if(waiting&&opp&&opp.r===my.r){
+   if(lead()){my.st=Date.now()+5600;my.sr=my.r;send();begin(false,my.st);return}
+   if(opp.sr===my.r){begin(false,Math.min(Date.now()+8000,opp.st-gap()));return}}}
+ lobby();
+}
+function lost(){toLobby();$('lnote').textContent='相手との通信が切れました。相手の画面が開いているか確かめてください。'}
+
+/* ---------- match ---------- */
+let lastN=0,held=false,shield=false,energy=1,broken=false;
+let mode='idle',solo=false,waiting=false,liveAt=0,hp=100,ammo=15,reloading=false,lastShot=0,ended=false,kills=0,dummy=100,endT=0,run=0;
+const say=(a='',b='')=>{$('big').textContent=a;$('small').textContent=b};
+function lobby(){
+ const many=others>1;
+ $('sNet').textContent={idle:'接続中',wait:'接続中',ok:'OK',none:'使えません'}[net];
+ $('sOp').textContent=many?'満員です':opp?(waiting?'準備待ち':opp.r>played&&opp.r?'準備OK！':'見つかりました'):'待っています';
+ $('ready').disabled=!ai||!opp||many||waiting;$('ready').textContent=waiting?'相手の準備を待っています':'対戦スタート';
+ $('again').disabled=!solo&&(!opp||waiting);$('again').textContent=waiting?'相手を待っています':'もう一度';
+ $('solo').disabled=!ai;
+ if(net==='none')$('lnote').textContent='対戦するには、2台ともSafariかChromeでClaudeにログインして、このページを開いてください。';
+ else if(many)$('lnote').textContent='このページで遊べるのは2台までです。ほかの端末やタブを閉じてください。';
+}
+let played=0;
+const press=()=>{audio();if(!opp)return;if(gun3){gun3.ready(WEAPONS[my.hm?chosen:0].id);gun3.render(performance.now())} /* build the gun now, not during the countdown */
+ waiting=true;Object.assign(my,{r:Math.max(played+1,opp.r),d:0,al:1,k:0,n:0,h:100,sr:0,st:0});send();readPeers()};
+/* normal: both carry the M92F. handicap: each picks. The latest change on either phone wins. */
+let chosen=0;try{chosen=Math.max(0,WEAPONS.findIndex(w=>w.id===localStorage.getItem('heyabato-weapon')))}catch{}
+$('arms').innerHTML=WEAPONS.map((w,i)=>`<button data-i="${i}"><img src="guns/${w.id}.png" alt="">${w.name}<em>${w.kind}</em>${['威力','連射','弾数'].map((n,j)=>`<span>${n}<i style="width:${w.bars[j]}%"></i></span>`).join('')}</button>`).join('');
+function showPick(){$('m0').ariaPressed=String(!my.hm);$('m1').ariaPressed=String(!!my.hm);$('arms').hidden=!my.hm;for(const b of $('arms').children)b.ariaPressed=String(+b.dataset.i===chosen)}
+$('arms').onclick=e=>{const b=e.target.closest('button');if(!b||waiting)return;chosen=+b.dataset.i;try{localStorage.setItem('heyabato-weapon',WEAPONS[chosen].id)}catch{}showPick()};
+for(const m of[0,1])$('m'+m).onclick=()=>{if(waiting||my.hm===m)return;my.hm=m;my.hc=Math.max(my.hc,opp?.hc??0)+1;send();showPick()};
+showPick();
+
+/* AT field: hold to be untouchable; no shooting meanwhile. Four seconds from full, eight to refill. */
+function raiseField(){if(mode!=='play'||ended||shield||broken||hp<=0||performance.now()<liveAt)return;shield=true;held=false;setScope(false);my.al=3;send();S.field();$('field').classList.add('on');$('at').classList.add('on')}
+function dropField(){if(!shield)return;shield=false;if(my.al===3)my.al=1;send();S.fieldOut();$('field').classList.remove('on');$('at').classList.remove('on')}
+$('field').innerHTML=[96,78,60,43,28,15].map((r,i)=>`<polygon stroke-width="${i%2?.8:1.8}" points="${[...Array(8)].map((_,k)=>{const a=(k+.5)*Math.PI/4;return(Math.cos(a)*r).toFixed(1)+','+(Math.sin(a)*r).toFixed(1)}).join(' ')}"/>`).join('');
+$('at').onpointerdown=e=>{e.stopPropagation();e.preventDefault();try{$('at').setPointerCapture(e.pointerId)}catch{}raiseField()};
+for(const e of['pointerup','pointercancel','lostpointercapture'])$('at').addEventListener(e,dropField);
+addEventListener('blur',()=>{dropField();held=false});addEventListener('contextmenu',e=>e.preventDefault());
+function setScope(on){scoped=on;$('scope').hidden=!on;cam.style.transform=on?`scale(${SCOPE})`:'';$('gun3d').style.visibility=on?'hidden':'';$('zoom').textContent=on?'もどす':'スコープ';people=[];zoom=1}
+$('zoom').onpointerdown=e=>{e.stopPropagation();if(mode==='play'&&!shield&&!reloading&&hp>0)setScope(!scoped)};
+
+$('ready').onclick=press;
+$('again').onclick=()=>solo?begin(true):press();
+$('solo').onclick=()=>{audio();begin(true)};
+function toLobby(){run++;dropField();held=false;setScope(false);clearTimeout(endT);mode='idle';waiting=false;solo=false;my.r=0;my.sr=0;send();show('lobby');
+ $('lnote').textContent='もう1台のスマホでも同じページを開き、「カメラを起動」を押してください。';lobby()}
+$('bye').onclick=$('quit').onclick=toLobby;
+function begin(s,startAt=Date.now()+1000){
+ const id=++run;solo=s;mode='play';waiting=false;ended=false;hp=100;weapon=my.hm?chosen:0;W=WEAPONS[weapon];my.w=weapon;ammo=W.mag;lastN=0;held=shield=broken=false;energy=1;setScope(false);$('zoom').hidden=!W.scope;$('field').classList.remove('on');reloading=false;kills=0;dummy=100;$('gun').classList.remove('reload');gun3?.ready(W.id);gun3?.reset();moving(300);
+ if(!s){played=my.r;shotsSeen=opp.s;blocksSeen=opp.g;send()}else{my.r=0;send()}
+ show(null);say('','');
+ const left=()=>startAt-Date.now();liveAt=performance.now()+left();
+ for(let n=s?1:5;n>0;n--){const ms=left()-n*1000;if(ms>-600)later(()=>{if(run!==id)return;S.beep();say(n,s?'カメラに人を映して撃ってみよう':'相手からはなれて！')},Math.max(0,ms))}
+ later(()=>{if(run!==id)return;S.start();say('スタート！');later(()=>run===id&&hp>0&&say(),800)},Math.max(0,left()));
+ hud();
+}
+function hud(){
+ $('opName').textContent=solo?'まと':'あいて '+(opp?WEAPONS[opp.w].name:'');
+ const oh=solo?dummy:opp?(opp.al===0?0:opp.h):0;
+ $('myHp').style.width=hp+'%';$('opHp').style.width=oh+'%';
+ $('score').textContent=solo?kills:(opp?.d??0)+' - '+my.d;$('rounds').textContent=reloading?'…':ammo;
+}
+/* The one who is hit decides their own life from the shooter's running total for that life. */
+function heard(){
+ if(opp.r!==my.r){if(!ended)hud();return}
+ if(opp.s>shotsSeen){shotsSeen=opp.s;S.enemy(opp.w)}
+ if(opp.g>blocksSeen){blocksSeen=opp.g;if(shield){S.block();flash('field','hit',120);buzz(20)}}
+ if(opp.k===my.d&&my.d<WIN&&opp.n>lastN){
+  const dmg=opp.n-lastN;lastN=opp.n; /* damage that lands on a field or a fresh return is simply dropped */
+  if(my.al===1){hp=Math.max(0,hp-dmg);my.h=hp;S.hurt();buzz(120);flash('hurt','on',120);flash('stage','shake',280);if(hp)send();else die()}
+ }
+ if(my.k!==opp.d){my.k=opp.d;my.n=0;send();if(opp.d&&!ended){S.head();if(hp>0){say('たおした！');const id=run;later(()=>run===id&&hp>0&&say(),1200)}}}
+ hud();
+ if(!ended&&(opp.d>=WIN||my.d>=WIN)){ended=true;const id=run;endT=later(()=>run===id&&finish(),900)}
+}
+function die(){
+ dropField();held=false;setScope(false);my.d++;my.al=0;my.h=0;send();buzz([200,80,200]);const id=run;
+ if(my.d>=WIN){say('やられた…');return}
+ [3,2,1].forEach((n,i)=>later(()=>run===id&&!ended&&say('やられた…','復活まで '+n),i*1000));
+ later(()=>{if(run!==id||ended)return;hp=100;if(!reloading){ammo=W.mag;gun3?.reset();moving(300)}lastN=0;energy=1;broken=false;my.h=100;my.al=shield?3:2;send();say('復活！','2秒間は無敵');hud();
+  later(()=>{if(run!==id)return;if(my.al===2)my.al=1;send();if(!ended)say()},2000)},3000);
+}
+function finish(){
+ mode='idle';dropField();held=false;setScope(false);const a=opp?.d??0,b=my.d;
+ $('eh').textContent=a>=WIN&&b>=WIN?'引き分け':a>=WIN?'勝った！':'負けた…';$('es').textContent=`${a} 対 ${b}`;
+ a>=WIN?S.win():S.lose();waiting=false;show('end');lobby();
+}
+const flash=(id,c,ms)=>{const e=$(id);e.classList.remove(c);void e.getBoundingClientRect();e.classList.add(c);clearTimeout(e._t);e._t=later(()=>e.classList.remove(c),ms)};
+
+/* ---------- shooting ---------- */
+/* 3D M92F; the still picture stands in if 3D cannot start. */
+let gun3=null,drawUntil=0; /* the gun is redrawn only while it moves */
+const moving=ms=>{drawUntil=Math.max(drawUntil,performance.now()+ms)};
+import('./gun.js').then(m=>{gun3=m.createGun($('gun3d'));gun3.ready(W.id);$('gun').hidden=true;size();gun3.render(performance.now())}).catch(e=>console.warn('3D gun unavailable',e));
+let blockAt=-1e9;
+let bolts=[],sparks=[];
+function reload(){if(mode!=='play'||reloading||ammo===W.mag||hp<=0)return;reloading=true;setScope(false);
+ const id=run,empty=!ammo;gun3?.reload(performance.now());moving(W.reload+600);$('gun').classList.add('reload');hud();
+ const cue=(f,ms)=>later(()=>run===id&&f(),ms);
+ for(const[n,ms,only]of W.cues)if(!only||empty)cue(S[n],ms);
+ later(()=>{if(run!==id)return;reloading=false;ammo=W.mag;$('gun').classList.remove('reload');hud()},W.reload)}
+$('ammo').onpointerdown=e=>{e.stopPropagation();reload()};
+$('quit').onpointerdown=e=>e.stopPropagation();
+$('stage').onpointerdown=e=>{e.preventDefault();held=true;fire()};
+for(const e of['pointerup','pointercancel'])$('stage').addEventListener(e,()=>{held=false});
+function fire(){
+ const now=performance.now();
+ if(mode!=='play'||ended||now<liveAt||now-lastShot<W.rate||hp<=0||reloading||shield)return;
+ if(ammo<=0){S.empty();reload();return}
+ lastShot=now;ammo--;S.shot();flash('gun','kick',60);gun3?.fire(now,!ammo);moving(2500);bolts.push(now);
+ if(now-seenAt>250)look();
+ for(const[n,ms]of W.after||[]){const id=run;later(()=>run===id&&S[n](),ms)}
+ const t=target(),part=t?.part;my.s++;
+ if(part){
+  const dmg=damage(t);let ok=false;
+  if(solo){ok=true;dummy-=dmg;if(dummy<=0){kills++;dummy=100;say('たおした！');const id=run;later(()=>run===id&&say(),800)}}
+  else if(opp&&opp.r===my.r&&opp.al===3){my.g++;S.block();blockAt=now}
+  else if(opp&&opp.r===my.r&&opp.al===1&&my.k===opp.d){ok=true;my.n+=dmg}
+  if(ok){S[part==='head'?'head':'hit']();flash('aim','hit',160);buzz(25);
+   for(let i=0;i<16;i++){const a=Math.random()*6.28,v=80+Math.random()*260;sparks.push({t:now,x:Math.cos(a)*v,y:Math.sin(a)*v,c:part==='head'?'#ff3d5a':'#d8ff3e'})}}
+ }
+ send();hud();if(!ammo){const id=run;later(()=>run===id&&reload(),Math.max(420,W.rate*.92))}
+}
+
+/* ---------- frame loop ---------- */
+let looping=false;
+function size(){const d=Math.min(2,devicePixelRatio||1);fx.width=innerWidth*d;fx.height=innerHeight*d;g.setTransform(d,0,0,d,0,0);gun3?.size(innerWidth,innerHeight,d);gun3?.render(performance.now())}
+addEventListener('resize',size);
+function loop(){if(looping)return;looping=true;requestAnimationFrame(frame)}
+let before=0;
+const octagon=(x,y,r)=>{g.beginPath();for(let k=0;k<8;k++){const a=(k+.5)*Math.PI/4;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}g.closePath()};
+function frame(now){
+ requestAnimationFrame(frame);
+ const dt=Math.max(0,(now-before)/1000);before=now;
+ if(mode==='play'){
+  energy=Math.max(0,Math.min(1,energy+(shield?-dt/4:dt/8)));
+  if(shield&&!energy){broken=true;dropField()}else if(broken&&energy>.3)broken=false;
+  $('at').style.setProperty('--e',energy.toFixed(3));$('at').classList.toggle('broken',broken);
+  if(held&&W.auto)fire();
+ }
+ if(mode==='play'&&now-seenAt>90&&now>liveAt-900)look(); /* idle during the countdown, so it stays on time */
+ $('aim').classList.toggle('on',mode==='play'&&!!target());
+ const w=innerWidth,h=innerHeight,cx=w/2,cy=h/2;
+ if(mode==='play'&&now<drawUntil)gun3?.render(now);
+ g.clearRect(0,0,w,h);
+ /* the other player's AT field, drawn around their body */
+ if(mode==='play'&&!solo&&opp?.al===3&&cam.videoWidth){const px=Math.max(w/cam.videoWidth,h/cam.videoHeight)*(scoped?SCOPE:1)*Math.min(cam.videoWidth,cam.videoHeight),lit=now-blockAt<140;
+  for(const q of people){const c=mid(mid(q.l[11],q.l[12]),mid(q.l[23],q.l[24])),z=px*q.f,x=cx+(c.x-.5)*z,y=cy+(c.y-.5)*z,r=bodySize(q.l)*z*1.7;
+   g.strokeStyle=lit?'#fff':'#ffb03a';g.fillStyle='#ff8a1f22';g.lineWidth=lit?5:3;for(const m of[1,.76,.52,.28]){octagon(x,y,r*m);g.fill();g.stroke()}}}
+ const mz=scoped?{x:cx,y:h+40}:gun3?gun3.muzzle():{x:cx,y:h*.62},mx=mz.x,my0=mz.y;
+ bolts=bolts.filter(t=>now-t<130);
+ for(const t of bolts){const k=Math.max(0,(now-t)/130),r=Math.min(w,h)*.075*(1-k)+2,p=Math.min(1,k*2.2);
+  /* tracer */
+  g.strokeStyle='#ffe9a8';g.globalAlpha=1-k;g.lineWidth=3;g.beginPath();g.moveTo(mx+(cx-mx)*Math.max(0,p-.5),my0+(cy-my0)*Math.max(0,p-.5));g.lineTo(mx+(cx-mx)*p,my0+(cy-my0)*p);g.stroke();
+  /* muzzle flash and smoke */
+  g.globalAlpha=.35*(1-k);g.fillStyle='#d8dbe2';g.beginPath();g.arc(mx,my0-k*30,14+k*34,0,7);g.fill();g.globalAlpha=1;
+  if(k<.6)for(const[c,m]of[['#ff8a1f',1],['#ffd54a',.68],['#fffbe6',.36]]){g.fillStyle=c;g.beginPath();for(let i=0;i<14;i++){const a=i*Math.PI/7+t%6,q=(i%2?.55:1.7)*r*m;g.lineTo(mx+Math.cos(a)*q,my0+Math.sin(a)*q)}g.fill()}}
+ sparks=sparks.filter(s=>now-s.t<350);
+ for(const s of sparks){const k=Math.max(0,(now-s.t)/1000);g.fillStyle=s.c;g.globalAlpha=1-k/.35;g.fillRect(cx+s.x*k-3,cy+s.y*k-3,6,6)}
+ g.globalAlpha=1;
+}
+size();
+</script>
+</body>
+</html>
